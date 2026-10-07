@@ -37,7 +37,7 @@ It also contains idempotent payment-transaction recording, which is a critical r
 
 `createPaymentTransaction`:
 - checks whether an `idempotencyKey` already exists
-- returns the existing transaction if so
+- returns the existing transaction if so (`webhooks.ts:68-79`), **without** checking that it belongs to the same `paymentId`, `kind` and `amount`. A reused key for a different operation is silently treated as "already done".
 - otherwise creates a new one
 
 ### Delivery processing

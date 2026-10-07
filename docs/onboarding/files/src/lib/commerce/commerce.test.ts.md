@@ -28,7 +28,9 @@ The suite resets the database before each test by:
 2. running `npm run db:push`
 3. running `npm run db:seed`
 
-That gives every test a clean, known environment.
+That gives every test a clean, known environment. It also has a cost: the reset runs against **whatever `DATABASE_URL` points at**, which defaults to `file:./dev.db` (`scripts/db-push.ts:19`). `db-push.ts` deletes that file and its journal before recreating it (`:27-30`). Running `npm test` therefore wipes your local development database, and it does so before every test (`commerce.test.ts:96-99`). Point `DATABASE_URL` at a scratch file before you run the suite. (The canonical repo later made the suite create its own temporary SQLite file.)
+
+None of the six tests calls `refundOrder` or `cancelOrder`, so the refund defects in `files/src/lib/commerce/orders.ts.md` are uncovered.
 
 Then the helper `createReadyCheckout` builds a reusable "almost ready to complete" checkout by:
 - creating a checkout

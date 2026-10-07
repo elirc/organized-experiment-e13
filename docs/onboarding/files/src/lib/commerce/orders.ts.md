@@ -64,8 +64,8 @@ This releases outstanding allocations and moves the order to `CANCELED`.
 This:
 - checks permissions
 - ensures a captured payment exists
-- prevents over-refunding
-- records an idempotent refund transaction
+- tries to prevent over-refunding (but double-counts, see Verified Defects below)
+- records an idempotent refund transaction (after validation, see below)
 - creates a refund record
 - updates payment and order payment statuses
 - writes audit and webhook side effects
@@ -99,6 +99,15 @@ Tradeoffs:
 - `completeCheckout` uses snapshots for addresses and shipping method names, not just foreign keys.
 - `createFulfillment` is warehouse-specific. It does not treat allocation as a global pool.
 - `refundOrder` reasons in terms of captured money, not just total order amount.
+
+## Verified Defects In This Snapshot
+
+These were confirmed by reading this snapshot's code. The canonical repo (`elirc/e13`) later fixed each one, and none of those fixes are present here.
+
+- **Refunds are subtracted twice.** `refundOrder` rejects when `refundedAmount + amount > payment.amountCaptured` (`orders.ts:530-533`). But each successful refund also *lowers* `amountCaptured` (`567-576`). After refunding 30 of a 100 capture, captured is 70 and refunded is 30, so a second refund of 50 fails (30 + 50 > 70), even though only 30 of the 100 has gone back. In general, after a first refund `a`, a second refund `b` only passes if `b ≤ captured - 2a`. The status choice at `539` also compares against the already-reduced captured amount.
+- **Idempotent retry runs after validation.** The idempotency lookup happens inside `createPaymentTransaction` (`535-555`), *after* the amount check. Retrying a successful full refund with the same key fails the amount check and returns 400 instead of replaying the first result.
+- **`createFulfillment` trusts its `lines` array** (`261-302`). An empty array creates an empty fulfillment, and the order's status is never checked, so a canceled order can be fulfilled. Two entries with the same `orderLineId` are each checked against the same original `remaining` (`289-291`). The consumption loop then works from the same stale in-memory reservation rows (`321-372`). Depending on quantities, the transaction either fails when it tries to delete a reservation it already deleted, or it decrements stock twice and pushes `quantityFulfilled` past the ordered quantity (`374-381`). A fractional quantity such as `0.5` passes `quantity <= 0`.
+- **Idempotency keys are not bound to their payment.** `createPaymentTransaction` (`webhooks.ts:68-79`) returns any existing row with the same key, whatever its `paymentId`, `kind` or `amount`. A key reused across two refunds silently turns the second into a no-op.
 
 ## Code Review Lens
 

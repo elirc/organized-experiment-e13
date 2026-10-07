@@ -1,5 +1,7 @@
 # Codebase Map
 
+> Snapshot note: this repo is an organized snapshot of the original code behind `elirc/e13`. That repo later hardened `refundOrder`, `createFulfillment` and `createPaymentTransaction`, isolated the test database, and added an `astraupskill/` course. Its refinements went only into that course, which is absent here, so there was nothing to port. The defects it fixed were re-verified in this code and documented in `files/src/lib/commerce/orders.ts.md` and `commerce.test.ts.md`.
+
 ## What Kind of Application This Is
 
 This repository is a modern full-stack web application that acts as a headless commerce backend with a built-in staff dashboard.
